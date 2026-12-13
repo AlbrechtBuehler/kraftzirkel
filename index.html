@@ -149,7 +149,7 @@ body{margin:0;padding-top:env(safe-area-inset-top,0px)}
 
  <!-- Das Band ist zugleich die Reiterleiste: drei Bereiche, die im Alltag wenig miteinander zu tun haben -->
  <div class="band reiter" role="tablist" aria-label="Bereiche">
-  <button type="button" role="tab" id="tab-gehen" aria-controls="p-gehen" data-teil="gehen"><span class="k">Gehen</span><span class="v zahl" id="gehV">0</span><span class="m">von 18</span></button>
+  <button type="button" role="tab" id="tab-gehen" aria-controls="p-gehen" data-teil="gehen"><span class="k">Gehen</span><span class="v zahl" id="gehV">0</span><span class="m" id="gehM">von 10</span></button>
   <button type="button" role="tab" id="tab-kraft" aria-controls="p-kraft" data-teil="kraft"><span class="k">Training</span><span class="v zahl" id="trainV">0</span><span class="m" id="trainM">von 3</span></button>
   <button type="button" role="tab" id="tab-atmen" aria-controls="p-atmen" data-teil="atmen"><span class="k">Atmen</span><span class="v zahl" id="atemV">0</span><span class="m">Minuten</span></button>
  </div>
@@ -159,7 +159,7 @@ body{margin:0;padding-top:env(safe-area-inset-top,0px)}
   <h2><span class="k">Heute</span><span class="m" id="gehTag"></span></h2>
   <div class="wege" id="wege"></div>
   <div class="verlauf">
-   <h2><span class="k">Letzte 6 Wochen</span><span class="m">Ziel 18 pro Woche</span></h2>
+   <h2><span class="k">Letzte 6 Wochen</span><span class="m" id="gehZiel">Ziel 10 pro Woche</span></h2>
    <div id="wochen-gehen"></div>
   </div>
   <div class="regeln">
@@ -172,12 +172,12 @@ body{margin:0;padding-top:env(safe-area-inset-top,0px)}
   </div>
  </section>
 
- <!-- Krafttraining: Mo, Mi, Fr; ein verpasster Tag darf nachgeholt werden -->
+ <!-- Krafttraining: bis Ende März Sa, ab April Mi und Sa (Gesundheit Ziele 2027); ein verpasster Tag darf nachgeholt werden -->
  <section class="teil" role="tabpanel" id="p-kraft" aria-labelledby="tab-kraft" hidden>
   <div class="freigabe" id="freigabe">
    <p>Vor dem ersten Training die Freigabe beim Arzt holen. Dann jedes Mal zuerst 5 Minuten aufwärmen: am Ort gehen, Arme kreisen.</p>
   </div>
-  <h2><span class="k">Heute</span><span class="m" id="kraftPlan">Mo · Mi · Fr</span></h2>
+  <h2><span class="k">Heute</span><span class="m" id="kraftPlan">Sa</span></h2>
   <p class="lage" id="lage"></p>
   <button type="button" class="fussbtn" id="trotzdem" hidden>Übungen trotzdem zeigen</button>
   <div id="kraft">
@@ -194,7 +194,7 @@ body{margin:0;padding-top:env(safe-area-inset-top,0px)}
    <section id="liste" aria-label="Übungen"></section>
   </div>
   <div class="verlauf">
-   <h2><span class="k">Letzte 6 Wochen</span><span class="m">Ziel 3 pro Woche</span></h2>
+   <h2><span class="k">Letzte 6 Wochen</span><span class="m" id="kraftZiel">Ziel 1 pro Woche</span></h2>
    <div id="wochen-kraft"></div>
    <p class="hinweis" style="padding-top:12px">Voll: alle Sätze erledigt. Gestreift: angefangen.</p>
   </div>
@@ -368,15 +368,20 @@ const UEBUNGEN=[
 
 // ---- Wochenplan ----
 // Wege je Wochentag (0 = Sonntag, 6 = Samstag, sonst Werktag). Die Schlüssel bleiben stabil, die Namen sind nur Anzeige.
+// Seit 13.12.2026 nach «Gesundheit Ziele 2027», Stufe 1: nur der Weg zum Bahnhof und zurück, Mo–Fr.
+// Abendspaziergang und Wochenende sind kein Ziel mehr; alte Häkchen bleiben im Verlauf gezählt.
 const WEGE={
- werktag:[['hin','Zum Bahnhof'],['zurueck','Vom Bahnhof'],['abend','Abendspaziergang']],
- 6:[['haushalt','Haushalt'],['spazier','Spaziergang']],
- 0:[['lang','Langer Spaziergang']]
+ werktag:[['hin','Zum Bahnhof'],['zurueck','Vom Bahnhof']],
+ 6:[],
+ 0:[]
 };
 const wegeAm=d=>WEGE[d.getDay()]||WEGE.werktag;
-const WEGE_WOCHE=5*3+2+1;       // 18 Wege von Montag bis Sonntag
-const KRAFTTAGE=[1,3,5];        // Mo, Mi, Fr – ein verpasster Tag darf später in derselben Woche nachgeholt werden
-const ZIEL_KRAFT=KRAFTTAGE.length;
+const WEGE_WOCHE=5*2;           // 10 Wege von Montag bis Freitag
+// Krafttage nach «Gesundheit Ziele 2027» (Entscheid 13.12.2026): bis Ende März 1× pro Woche am Samstag,
+// ab 1. April 2× (Mi, Sa). Ein verpasster Tag darf später in derselben Woche nachgeholt werden.
+const KRAFT_AB_APRIL=new Date(2027,3,1);
+const krafttage=d=>d<KRAFT_AB_APRIL?[6]:[3,6];
+const zielKraft=d=>krafttage(d).length;
 const WT_LANG=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
 
 // Atemübungen. Phase = [Wort, Sekunden, Kreisgrösse am Ende der Phase 0…1].
@@ -422,11 +427,11 @@ function kraftLage(){
   const t=heute();
   if(stand(Z.einheiten[t]))return{zeigen:true,text:''};
   if(stand(Z.einheiten[isoTag(tagPlus(jetzt,-1))]))return{zeigen:false,text:'Gestern trainiert, heute Ruhetag für die Muskeln. Gehen und Atmen gehen trotzdem.'};
-  if(KRAFTTAGE.includes(jetzt.getDay()))return{zeigen:true,text:'Heute ist Krafttraining dran.'};
+  if(krafttage(jetzt).includes(jetzt.getDay()))return{zeigen:true,text:'Heute ist Krafttraining dran.'};
   // verpasst? Geplante Tage dieser Woche vor heute gegen begonnene Einheiten vor heute
   const m0=montag(jetzt);let soll=[],ist=0;
   for(let d=new Date(m0);d<new Date(jetzt.getFullYear(),jetzt.getMonth(),jetzt.getDate());d=tagPlus(d,1)){
-    if(KRAFTTAGE.includes(d.getDay()))soll.push(d.getDay());
+    if(krafttage(d).includes(d.getDay()))soll.push(d.getDay());
     if(stand(Z.einheiten[isoTag(d)]))ist++;
   }
   if(ist<soll.length)return{zeigen:true,text:'Das Training vom '+WT_LANG[soll[ist]]+' kann heute nachgeholt werden.'};
@@ -435,7 +440,7 @@ function kraftLage(){
 // nächster Krafttag; nach einem Training frühestens übermorgen
 function naechstes(){
   const ab=stand(Z.einheiten[heute()])?2:1;
-  for(let i=ab;i<ab+7;i++){const d=tagPlus(jetzt,i);if(KRAFTTAGE.includes(d.getDay()))return i===1?'morgen':WT_LANG[d.getDay()]}
+  for(let i=ab;i<ab+7;i++){const d=tagPlus(jetzt,i);if(krafttage(d).includes(d.getDay()))return i===1?'morgen':WT_LANG[d.getDay()]}
   return'';
 }
 
@@ -455,7 +460,7 @@ function zeichne(){
   reiter();
 
   // Gehen
-  $('gehTag').textContent=WT_LANG[jetzt.getDay()];
+  $('gehTag').textContent=WT_LANG[jetzt.getDay()]+(wegeAm(jetzt).length?'':' · heute keine Wege geplant');
   const wege=wegeAm(jetzt), g=Z.gehen[t]||{}, wf=document.createDocumentFragment();
   wege.forEach(([k,name])=>{
     const b=document.createElement('button');b.type='button';b.className='weg-b';const an=!!g[k];
@@ -476,7 +481,10 @@ function zeichne(){
   $('fertig').textContent='Einheit erledigt. Nächstes Krafttraining: '+naechstes()+'.';
   const dran=lage.zeigen&&stand(Z.einheiten[t])!=='voll';
   $('tab-kraft').classList.toggle('dran',dran);
-  $('trainM').textContent=dran?'heute dran':'von '+ZIEL_KRAFT;
+  $('trainM').textContent=dran?'heute dran':'von '+zielKraft(jetzt);
+  $('kraftPlan').textContent=krafttage(jetzt).map(d=>WT[d]).join(' · ');
+  $('kraftZiel').textContent='Ziel '+zielKraft(jetzt)+' pro Woche';
+  $('gehM').textContent='von '+WEGE_WOCHE;$('gehZiel').textContent='Ziel '+WEGE_WOCHE+' pro Woche';
   liste(e);
 
   // Heute: Wege plus Krafttraining, wenn es heute dran ist
@@ -550,9 +558,9 @@ function wochen(){
     for(const t in Z.atmen)if(inWoche(t,von))atm+=Z.atmen[t];
     st.sort((a,b)=>a==='voll'?-1:b==='voll'?1:0);
     const f=document.createElement('span');f.className='felder';
-    for(let i=0;i<Math.max(ZIEL_KRAFT,st.length);i++){const q=document.createElement('span');q.className='feld'+(st[i]?' '+st[i]:'');f.append(q)}
+    for(let i=0;i<Math.max(zielKraft(von),st.length);i++){const q=document.createElement('span');q.className='feld'+(st[i]?' '+st[i]:'');f.append(q)}
     fk.append(zeile(w,von,f,st.filter(s=>s==='voll').length+'×'));
-    // Balken: Anteil der Wege an 18 bzw. Minuten an 35 (5 Min. am Tag)
+    // Balken: Anteil der Wege an 10 bzw. Minuten an 35 (5 Min. am Tag)
     const balken=(anteil)=>{const b=document.createElement('span');b.className='balken';const i=document.createElement('i');i.style.width=Math.min(100,Math.round(anteil*100))+'%';b.append(i);return b};
     fg.append(zeile(w,von,balken(geh/WEGE_WOCHE),geh+'/'+WEGE_WOCHE,geh+' von '+WEGE_WOCHE+' Wegen'));
     fa.append(zeile(w,von,balken(atm/35),atm+' Min.'));
